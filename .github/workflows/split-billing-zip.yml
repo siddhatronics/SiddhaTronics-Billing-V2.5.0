@@ -1,0 +1,39 @@
+
+name: Split Billing Source ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download original release ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p source parts
+          gh release download v2.5.0 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "SiddhaTronics_Billing_V2.5.0_EXIT_TRANSFERS_PARTY_REPORTS_FIX.zip" \
+            --dir source
+
+      - name: Split ZIP into 2 MB parts
+        run: |
+          ZIP="source/SiddhaTronics_Billing_V2.5.0_EXIT_TRANSFERS_PARTY_REPORTS_FIX.zip"
+          sha256sum "$ZIP" > parts/SHA256SUM.txt
+          split -b 2m "$ZIP" parts/billing-part-
+
+      - name: Upload parts to GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v2.5.0 \
+            --repo "$GITHUB_REPOSITORY" \
+            parts/billing-part-* \
+            parts/SHA256SUM.txt \
+            --clobber
